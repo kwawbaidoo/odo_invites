@@ -1,7 +1,9 @@
 -- Odo Invites — database setup
 -- Supabase → your project → SQL Editor → New query → paste all of this → Run (once).
 
--- 1. Invitations: anyone with the link can open one; only its host can change it.
+-- 1. Invitations: anyone with the link can open one (through get_invite below); only its host
+--    can list, change or delete them. The table itself is never readable by anonymous visitors,
+--    so the public anon key cannot be used to download every invitation.
 create table if not exists public.invites (
   id          text primary key,
   owner       uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -10,13 +12,23 @@ create table if not exists public.invites (
 );
 alter table public.invites enable row level security;
 drop policy if exists "Anyone can open an invitation" on public.invites;
+drop policy if exists "Hosts read their invitations" on public.invites;
 drop policy if exists "Hosts create invitations" on public.invites;
 drop policy if exists "Hosts edit invitations" on public.invites;
 drop policy if exists "Hosts delete invitations" on public.invites;
-create policy "Anyone can open an invitation" on public.invites for select using (true);
+create policy "Hosts read their invitations" on public.invites for select to authenticated using (owner = auth.uid());
 create policy "Hosts create invitations" on public.invites for insert to authenticated with check (owner = auth.uid());
 create policy "Hosts edit invitations"   on public.invites for update to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
 create policy "Hosts delete invitations" on public.invites for delete to authenticated using (owner = auth.uid());
+
+-- Guests open one invitation by its exact id; there is no way to list them.
+create or replace function public.get_invite(p_id text)
+returns table (id text, data jsonb, owner uuid)
+language sql stable security definer set search_path = public as $$
+  select i.id, i.data, i.owner from public.invites i where i.id = p_id;
+$$;
+revoke all on function public.get_invite(text) from public;
+grant execute on function public.get_invite(text) to anon, authenticated;
 
 -- 2. RSVPs: guests (no account) reply through upsert_rsvp(); only the host reads them.
 create table if not exists public.rsvps (
@@ -61,13 +73,17 @@ create policy "Hosts manage their send list" on public.sends for all to authenti
   using (owner = auth.uid()) with check (owner = auth.uid());
 
 -- 4. Photos, videos and songs (public bucket, 50 MB per file; hosts upload into their own folder).
+--    Files are served by their public URL, which needs no read policy. The read policy below only
+--    lets hosts list their own folder, so nobody can list every uploaded file.
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('media', 'media', true, 52428800)
 on conflict (id) do update set public = true, file_size_limit = 52428800;
 drop policy if exists "Anyone can view media" on storage.objects;
+drop policy if exists "Hosts list their media" on storage.objects;
 drop policy if exists "Hosts upload media" on storage.objects;
 drop policy if exists "Hosts delete their media" on storage.objects;
-create policy "Anyone can view media" on storage.objects for select using (bucket_id = 'media');
+create policy "Hosts list their media" on storage.objects for select to authenticated
+  using (bucket_id = 'media' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "Hosts upload media" on storage.objects for insert to authenticated
   with check (bucket_id = 'media' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "Hosts delete their media" on storage.objects for delete to authenticated

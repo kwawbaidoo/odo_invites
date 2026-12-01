@@ -7,9 +7,18 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const pub = path.join(root, 'public');
 const out = path.join(root, 'dist');
+const fail = (msg) => { console.error(`\n✖ Build stopped: ${msg}\n`); process.exit(1); };
+
+// Local builds read .env.local if it exists (copy .env.example). Variables already set in the
+// environment, such as those on Vercel, take precedence over the file.
+const envFile = path.join(root, '.env.local');
+if (existsSync(envFile)) {
+  if (typeof process.loadEnvFile !== 'function') fail('reading .env.local needs Node 20.12 or newer. Upgrade Node, or export the variables in your shell.');
+  process.loadEnvFile(envFile);
+  console.log('  Loaded .env.local');
+}
 const env = process.env;
 
-const fail = (msg) => { console.error(`\n✖ Build stopped: ${msg}\n`); process.exit(1); };
 const clean = (v) => String(v ?? '').trim().replace(/\/+$/, '');
 
 // Site address: explicit SITE_URL, else Vercel's production domain, else this deployment's URL.

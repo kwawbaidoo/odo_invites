@@ -34,6 +34,8 @@ You need Node 20 or newer. There is nothing to install.
 | `SUPABASE_ANON_KEY` | with the URL | The **public anon** key. The build refuses a `service_role` key. |
 | `SITE_URL` | no | The canonical address. On Vercel it defaults to the project's production domain. |
 
+For local builds, copy `.env.example` to `.env.local` and fill it in; `npm run build` and `npm run preview` read it (Node 20.12 or newer). Variables already set in your shell win over the file.
+
 Set them in **Vercel → Project → Settings → Environment Variables** for Production, Preview and Development. Never commit `.env` files; `.gitignore` excludes them.
 
 The anon key ends up in the browser by design. The row-level security rules in `supabase-setup.sql` are what protect the data.
@@ -62,7 +64,7 @@ vercel --prod     # production deployment
 ## Supabase (optional)
 
 1. Create a free project at supabase.com.
-2. Open the SQL Editor, paste `supabase-setup.sql`, and press Run.
+2. Open the SQL Editor, paste `supabase-setup.sql`, and press Run. Run it again after updating the project; it is safe to re-run and replaces older security rules.
 3. Copy the Project URL and the anon public key into the Vercel environment variables, then redeploy.
 4. In Authentication → URL Configuration, set the **Site URL** to your Vercel domain.
 

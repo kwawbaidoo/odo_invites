@@ -609,7 +609,7 @@ const B={
   body._p=await B64.enc(linkPayload(body));LOCAL.put(body);emit();return body},
  async getInvite(id){
   if(MODE==='claude'){if(!DB)return null;const s=await withTimeout(DB.doc('invites/'+id).get());return s.exists?{...s.data(),id}:null}
-  if(MODE==='supa'){if(!SB)return null;const {data,error}=await SB.from('invites').select('id,data,owner').eq('id',id).maybeSingle();if(error)throw error;return data?{...data.data,id:data.id,owner:data.owner}:null}
+  if(MODE==='supa'){if(!SB)return null;const {data,error}=await SB.rpc('get_invite',{p_id:id}).maybeSingle();if(error)throw error;return data?{...data.data,id:data.id,owner:data.owner}:null}
   const v=LOCAL.get(id);return v?{...v,id}:null},
  watchInvites(cb,err=()=>{}){
   if(MODE==='claude'){if(!DB){cb([]);return()=>{}}return DB.collection('invites').orderBy('updatedAt','desc').limit(100).onSnapshot(s=>cb(s.docs.map(d=>({...d.data(),id:d.id}))),err)}
@@ -975,7 +975,7 @@ function viewStudio(id){setNav('studio');app.innerHTML=$('#tpl-studio').innerHTM
   if(!draft.bride.first||!draft.groom.first){setStatus('saveStatus','Add both first names first.');return}
   if(String(draft.rsvp?.wa||'').replace(/\D/g,'')===SAMPLE.rsvp.wa){setStatus('saveStatus','Please replace the sample WhatsApp number in “RSVP” with the couple’s real number.');return}
   if(draft.gifts?.on&&draft.gifts.num===SAMPLE.gifts.num){setStatus('saveStatus','Please replace the sample Mobile Money number in “Gifts”, or turn the gifts section off.');return}
-  b.disabled=true;setStatus('saveStatus','Saving…');const isNew=!draft.id;if(isNew)draft.id=slug(`${first(draft).first}-${second(draft).first}`)+'-'+rid(4);
+  b.disabled=true;setStatus('saveStatus','Saving…');const isNew=!draft.id;if(isNew)draft.id=slug(`${first(draft).first}-${second(draft).first}`)+'-'+rid(4)+rid(4);
   const body={...clean(draft),id:draft.id,updatedAt:Date.now(),createdAt:draft.createdAt||Date.now(),owner:draft.owner||ME||SBUSER?.id||''};if(MODE==='supa')delete body.owner;
   try{const saved=await B.saveInvite(body);draft.createdAt=body.createdAt;if(saved._p)draft._p=saved._p;ls.set('odo-draft',draft);
    const lost=MODE==='link'&&((draft.photos||[]).some(p=>p.src&&!isHttps(p.src))||(draft.media?.video&&!isHttps(draft.media.video)));
