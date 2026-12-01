@@ -1,36 +1,71 @@
-# Odo Invites — put it on your own website
+# Odo Invites
 
-The whole site is one file: `index.html`. It works in two ways.
+Kente-woven digital wedding invitations: an envelope that opens to music and the couple's video, a scratch-to-reveal date, the families, the story, the schedule with directions, the dress code, gifts, RSVP and a guest list.
 
-## Option A — no setup (quick links)
+A static site: one HTML page with vanilla JavaScript, built by a small Node script with no dependencies. It is deployed to Vercel.
 
-Upload `index.html` to any host (Netlify, Vercel, GitHub Pages, cPanel…). That's it.
+## Project layout
 
-- **Save** keeps your invitations in the browser you used to create them.
-- **Share & send** makes links that carry the invitation's details inside them, so any guest can open them, and no account is needed.
-- RSVPs arrive on the WhatsApp number you set in the invitation.
-- Limits: no photo or video uploads, and no online guest list. Links are long (around 1,500 characters), but WhatsApp handles them fine.
+```
+public/              site source (copied to dist/ at build time)
+  index.html         the whole app: styles, markup and script
+  favicon.svg, *.png icons and the social-sharing image (og.png)
+  site.webmanifest
+scripts/build.mjs    production build: injects environment variables, CSP, canonical/OG URLs, robots.txt, sitemap.xml
+scripts/serve.mjs    local preview server for dist/
+vercel.json          build settings, rewrites, security and cache headers
+supabase-setup.sql   optional database (run once in Supabase)
+.env.example         the environment variables, with placeholder values only
+```
 
-Quickest host: open https://app.netlify.com/drop and drag the `odo-invites` folder onto the page.
+## Run locally
 
-## Option B — full version with a free database (about 5 minutes)
+```bash
+npm run preview          # builds dist/ and serves it at http://localhost:4173
+```
 
-This turns on accounts, photo, video and music uploads (up to 50 MB each), short links, and the online guest list with RSVP status.
+You need Node 20 or newer. There is nothing to install.
 
-1. Create a free project at https://supabase.com (choose a region near Ghana, for example Europe West).
-2. In the project, open **SQL Editor → New query**, paste everything from `supabase-setup.sql`, and press **Run**.
-3. Open **Project Settings → API** and copy the **Project URL** and the **anon public** key.
-4. Open `index.html` in a text editor, find `window.ODO_CONFIG`, and paste them in:
-   ```js
-   window.ODO_CONFIG = window.ODO_CONFIG || {supabaseUrl:"https://xxxx.supabase.co", supabaseAnonKey:"eyJ..."};
-   ```
-   The anon key is meant to be public. The database rules in the setup script protect your data.
-5. In Supabase, open **Authentication → URL Configuration** and set **Site URL** to your website's address (for example `https://yourname.netlify.app`).
-   If you don't want to confirm your email when you sign up, open **Authentication → Providers → Email** and turn off **Confirm email**.
-6. Upload `index.html` to your host again.
+## Environment variables
 
-Then open your site, go to **Create**, press **Create account**, and save your first invitation. Guests never need an account.
+| Name | Required | What it does |
+|------|----------|--------------|
+| `SUPABASE_URL` | no | Turns on host accounts, uploads and the online guest list. Leave it empty for quick-link mode. |
+| `SUPABASE_ANON_KEY` | with the URL | The **public anon** key. The build refuses a `service_role` key. |
+| `SITE_URL` | no | The canonical address. On Vercel it defaults to the project's production domain. |
 
-## Using your own domain
+Set them in **Vercel → Project → Settings → Environment Variables** for Production, Preview and Development. Never commit `.env` files; `.gitignore` excludes them.
 
-Every host lets you connect a domain you own (for example `yourbrand.com`) under its domain settings. Links update automatically, because the site builds them from its own address.
+The anon key ends up in the browser by design. The row-level security rules in `supabase-setup.sql` are what protect the data.
+
+## Deploy to Vercel
+
+**Option 1: from GitHub (recommended; each push deploys automatically)**
+1. Push this repository to GitHub.
+2. In Vercel, choose **Add New → Project** and import the repository. The settings come from `vercel.json`:
+   - Framework preset: Other
+   - Install command: `npm install`
+   - Build command: `npm run build`
+   - Output directory: `dist`
+   - Node.js version: 20.x or newer
+3. Add the environment variables if you use Supabase, then press **Deploy**.
+
+**Option 2: from your computer**
+```bash
+npm i -g vercel
+vercel            # first run links the project and makes a preview deployment
+vercel --prod     # production deployment
+```
+
+**Custom domain:** open Vercel → Project → Settings → Domains and add the domain. `SITE_URL` follows the production domain automatically.
+
+## Supabase (optional)
+
+1. Create a free project at supabase.com.
+2. Open the SQL Editor, paste `supabase-setup.sql`, and press Run.
+3. Copy the Project URL and the anon public key into the Vercel environment variables, then redeploy.
+4. In Authentication → URL Configuration, set the **Site URL** to your Vercel domain.
+
+## Routing
+
+The app uses hash routes, such as `/#studio`, `/#invite-<id>` and `/#d=<quick link>`, so every route is served by `index.html`. `vercel.json` also rewrites unknown paths without a file extension to `index.html`.

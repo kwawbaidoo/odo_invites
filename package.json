@@ -1,0 +1,14 @@
+{
+  "name": "odo-invites",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kente-woven digital wedding invitations with RSVP — static site for Vercel",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs && node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
