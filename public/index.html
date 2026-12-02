@@ -117,7 +117,7 @@ label.f{display:grid;gap:6px;font:500 13px Jost,sans-serif;color:var(--mut)}
 .chip-c button{position:absolute;top:-2px;right:-2px;width:20px;height:20px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:12px;line-height:20px;cursor:pointer;padding:0}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
 .thumb{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg)}
-.thumb img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
+.thumb img{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;background:var(--bg)}
 .thumb input{border:0;border-top:1px solid var(--line);width:100%;padding:8px;font-size:14px;background:transparent}
 .thumb .row{justify-content:space-between;padding:0 4px}
 .drop{display:grid;place-items:center;text-align:center;gap:6px;min-height:110px;border:1.5px dashed var(--gold);border-radius:16px;padding:16px;cursor:pointer;font:14px Jost,sans-serif;color:var(--mut);background:color-mix(in srgb,var(--gold) 6%,transparent)}
@@ -209,12 +209,14 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .story-t{text-align:left;font-size:19px}
 .story-t p:first-child::first-letter{font:400 60px/0.8 "Great Vibes",cursive;float:left;margin:6px 8px 0 0;color:var(--p-gold)}
 .car{position:relative;margin-top:26px}
-.track{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 20%;scrollbar-width:none}
+.track{display:flex;align-items:center;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 20%;scrollbar-width:none}
 .track::-webkit-scrollbar{display:none}
 .pol{flex:0 0 72%;scroll-snap-align:center;background:#fff;padding:12px 12px 6px;border-radius:6px;box-shadow:0 18px 34px -20px rgba(30,10,25,.5);transform:rotate(-1.6deg)}
 .pol:nth-child(even){transform:rotate(1.8deg)}
 .pol .ph{aspect-ratio:4/5;border-radius:3px;overflow:hidden;background:var(--p-soft)}
 .pol img,.pol svg{display:block;width:100%;height:100%;object-fit:cover}
+.pol .ph:has(img){aspect-ratio:auto}
+.pol .ph img{height:auto;object-fit:contain}
 .pol figcaption{font:400 22px/1.3 "Great Vibes",cursive;color:#5a4250;padding:10px 4px 6px}
 .car .nav{display:flex;justify-content:center;gap:12px;margin-top:10px}
 .car .nav button{width:44px;height:44px;border-radius:50%;border:1px solid var(--p-line);background:var(--p-card);cursor:pointer;color:var(--p-ink)}
@@ -292,8 +294,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .splash .tap p{font:italic 20px "Cormorant Garamond",serif;margin:0 0 12px;opacity:.85}
 .splash .tap span{display:inline-block;padding:10px 26px;border-radius:999px;border:1px solid color-mix(in srgb,var(--p-gold) 70%,transparent);font:400 26px "Great Vibes",cursive;color:var(--p-gold);animation:pulse 2.4s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--p-gold) 0%,transparent),0 0 28px -4px var(--p-gold)}}
-.vid{position:fixed;inset:0;z-index:65;background:#000;display:grid;place-items:center;transition:opacity .8s}
-.vid video{width:100%;height:100%;object-fit:cover}
+.vid{position:fixed;inset:0;z-index:65;background:#000;display:grid;place-items:center;transition:opacity .8s;overflow:hidden}
+.vid video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.vid canvas.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(24px) brightness(.5) saturate(1.2);transform:scale(1.15)}
 .vid.out{opacity:0;pointer-events:none}
 .vid button{position:absolute;right:16px;top:16px;min-height:40px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);color:#fff;font:500 13px Jost,sans-serif;cursor:pointer}
 canvas.petals{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:80}
@@ -839,7 +842,9 @@ function openExperience(inv,{back}={}){closeExp();document.body.style.overflow='
  const start=()=>{if(opened)return;opened=true;sp.classList.add('open');const vsrc=srcOf(inv.media?.video);
   const reveal=()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),900);setTimeout(()=>{shell.classList.add('go');ambient(ex,shell)},vsrc?0:300)};
   if(!reduce)setTimeout(()=>petals([getComputedStyle(shell).getPropertyValue('--p-gold').trim(),'#E0B0FF','#ffffff','#C8A2C8']),550);
-  if(vsrc){Music.unlock();const v=document.createElement('div');v.className='vid';v.innerHTML=`<video playsinline preload="auto" src="${esc(vsrc)}"></video><button type="button">Skip ›</button>`;ui.insertBefore(v,sp);const ve=$('video',v);
+  if(vsrc){Music.unlock();const v=document.createElement('div');v.className='vid';v.innerHTML=`<canvas class="bg" width="48" height="48" aria-hidden="true"></canvas><video playsinline preload="auto" src="${esc(vsrc)}"></video><button type="button">Skip ›</button>`;ui.insertBefore(v,sp);const ve=$('video',v);
+   const bg=$('canvas',v),bx=bg.getContext('2d');let lastBg=0;ve.addEventListener('loadedmetadata',()=>{if(ve.videoWidth)bg.height=Math.max(1,Math.round(48*ve.videoHeight/ve.videoWidth))});
+   const paint=t=>{if(!v.isConnected||v.classList.contains('out'))return;if(t-lastBg>66&&ve.readyState>=2){lastBg=t;try{bx.drawImage(ve,0,0,bg.width,bg.height)}catch{}}requestAnimationFrame(paint)};requestAnimationFrame(paint);
    let ended=false;const end=async()=>{if(ended)return;ended=true;shell.classList.remove('go');void shell.offsetWidth;shell.classList.add('go');v.classList.add('out');setTimeout(()=>v.remove(),800);ve.pause();await Music.play();sync()};
    ve.addEventListener('ended',end);ve.addEventListener('error',end);$('button',v).addEventListener('click',end);
    ve.play().catch(()=>{ve.muted=true;ve.play().catch(end)});setTimeout(reveal,reduce?50:1500)}
