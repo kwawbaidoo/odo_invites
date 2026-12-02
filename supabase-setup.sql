@@ -1,5 +1,6 @@
 -- Odo Invites — database setup
--- Supabase → your project → SQL Editor → New query → paste all of this → Run (once).
+-- Supabase → your project → SQL Editor → New query → paste all of this → Run.
+-- Safe to run again after updates: it replaces the functions and security rules.
 
 -- 1. Invitations: anyone with the link can open one (through get_invite below); only its host
 --    can list, change or delete them. The table itself is never readable by anonymous visitors,
@@ -39,6 +40,7 @@ create table if not exists public.rsvps (
   updated_at  timestamptz not null default now()
 );
 alter table public.rsvps enable row level security;
+create index if not exists rsvps_invite_created on public.rsvps (invite_id, created_at);
 drop policy if exists "Hosts read replies" on public.rsvps;
 drop policy if exists "Hosts remove replies" on public.rsvps;
 create policy "Hosts read replies" on public.rsvps for select to authenticated
@@ -49,9 +51,19 @@ create policy "Hosts remove replies" on public.rsvps for delete to authenticated
 create or replace function public.upsert_rsvp(p_id text, p_invite text, p_data jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if p_id is null or length(p_id) < 8 or length(p_id) > 40 then raise exception 'invalid reply id'; end if;
+  if p_id is null or p_id !~ '^[a-z0-9]{8,40}$' then raise exception 'invalid reply id'; end if;
   if not exists (select 1 from public.invites where id = p_invite) then raise exception 'invitation not found'; end if;
-  if octet_length(p_data::text) > 4000 then raise exception 'reply too long'; end if;
+  if p_data is null or jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 4000 then raise exception 'invalid reply'; end if;
+  -- Spam limits for new replies (changing an existing reply is not limited):
+  -- at most 30 new replies per invitation per minute, and 2,000 in total.
+  if not exists (select 1 from public.rsvps where id = p_id) then
+    if (select count(*) from public.rsvps where invite_id = p_invite and created_at > now() - interval '1 minute') >= 30 then
+      raise exception 'too many replies, please try again in a minute';
+    end if;
+    if (select count(*) from public.rsvps where invite_id = p_invite) >= 2000 then
+      raise exception 'this invitation has reached its reply limit';
+    end if;
+  end if;
   insert into public.rsvps (id, invite_id, data) values (p_id, p_invite, p_data)
   on conflict (id) do update set data = excluded.data, updated_at = now()
   where public.rsvps.invite_id = excluded.invite_id;

@@ -3,8 +3,9 @@
 import { readFile, writeFile, mkdir, cp, rm, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = fileURLToPath(new URL('..', import.meta.url));
 const pub = path.join(root, 'public');
 const out = path.join(root, 'dist');
 const fail = (msg) => { console.error(`\n✖ Build stopped: ${msg}\n`); process.exit(1); };
